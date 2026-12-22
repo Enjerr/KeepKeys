@@ -1,91 +1,54 @@
 package com.security.keepkeys.datosLocal;
 
-import android.app.Activity;
-import android.app.Application;
 import android.content.Context;
-import android.util.Log;
-import android.util.Xml;
 
-import org.xmlpull.v1.XmlSerializer;
+import com.security.keepkeys.application.port.in.ManageCredentialsUseCase;
+import com.security.keepkeys.application.service.CredentialVaultService;
+import com.security.keepkeys.domain.model.CredentialEntry;
+import com.security.keepkeys.infrastructure.persistence.xml.XmlCredentialRepositoryAdapter;
 
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.OutputStreamWriter;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 
+/**
+ * Legacy facade kept for backwards compatibility with the original {@code AccesoXML} API.
+ * Fixes the original switch fall-through bug (missing {@code break;}) and delegates
+ * persistence to {@link XmlCredentialRepositoryAdapter} via {@link CredentialVaultService}.
+ *
+ * @deprecated Use {@link ManageCredentialsUseCase} and {@link CredentialVaultService} directly.
+ */
+@Deprecated
 public class AccesoXML {
-    // Indicador para definir si se va a escribir o leer el archivo xml con las claves.
-    // Escribir - 0
-    // Leer - 1
-    int tipoAcceso;
-    Context context;
 
+    public static final int WRITE = 0;
+    public static final int READ = 1;
 
-    /**
-     * Constructor por defecto
-     */
-    public AccesoXML() {
+    private final ManageCredentialsUseCase vaultUseCase;
+    private List<CredentialEntry> lastReadEntries = Collections.emptyList();
+
+    public AccesoXML(int accessType, Context context) {
+        Objects.requireNonNull(context, "context must not be null");
+        this.vaultUseCase = new CredentialVaultService(new XmlCredentialRepositoryAdapter(context));
+        execute(accessType);
     }
 
-    public AccesoXML(int optn, Context context) {
-        tipoAcceso = optn;
-        this.context = context;
-
-        opcion();
-    }
-
-    private void opcion() {
-        switch (tipoAcceso) {
-            case 0:
-                escribirXML();
-            case 1:
-                leerXML();
+    private void execute(int accessType) {
+        switch (accessType) {
+            case WRITE:
+                vaultUseCase.saveCredential(
+                        CredentialEntry.of("default", "Usuario1", "Usuario1", "")
+                );
+                break;
+            case READ:
+                lastReadEntries = vaultUseCase.listCredentials();
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported accessType: " + accessType);
         }
     }
 
-    /**
-     * Metodo que va a escribir los datos en un archivo xml
-     */
-    private void escribirXML() {
-        try {
-            //Creamos el serializer
-            XmlSerializer ser = Xml.newSerializer();
-
-            //Creamos un fichero en memoria interna
-            OutputStreamWriter fout =
-                    new OutputStreamWriter(
-                            context.openFileOutput("datos.xml",
-                                    Context.MODE_PRIVATE));
-
-            //Asignamos el resultado del serializer al fichero
-            ser.setOutput(fout);
-
-            //Construimos el XML
-            ser.startTag("", "usuario");
-            ser.startTag("", "nombre");
-            ser.text("Usuario1");
-            ser.endTag("", "nombre");
-
-            ser.startTag("", "apellidos");
-            ser.text("ApellidosUsuario1");
-            ser.endTag("", "apellidos");
-
-            ser.endTag("", "usuario");
-
-            ser.endDocument();
-
-            fout.close();
-        } catch (FileNotFoundException e) {
-            e.printStackTrace();
-            Log.e("ERROR XML", "Error al escribir xml: " + e.getMessage());
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
+    public List<CredentialEntry> getLastReadEntries() {
+        return lastReadEntries;
     }
-
-    private void leerXML() {
-
-    }
-
-
 }
