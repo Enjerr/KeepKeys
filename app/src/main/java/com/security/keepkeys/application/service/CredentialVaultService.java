@@ -17,6 +17,7 @@ import java.util.Optional;
 public class CredentialVaultService implements ManageCredentialsUseCase {
 
     private final CredentialRepositoryPort repository;
+    private final Object vaultLock = new Object();
 
     public CredentialVaultService(CredentialRepositoryPort repository) {
         this.repository = Objects.requireNonNull(repository, "repository must not be null");
@@ -25,22 +26,23 @@ public class CredentialVaultService implements ManageCredentialsUseCase {
     @Override
     public CredentialEntry saveCredential(CredentialEntry entry) {
         Objects.requireNonNull(entry, "entry must not be null");
-
-        List<CredentialEntry> current = new ArrayList<>(repository.findAll());
-        boolean updated = false;
-        for (int i = 0; i < current.size(); i++) {
-            if (current.get(i).getId().equals(entry.getId())) {
-                current.set(i, entry);
-                updated = true;
-                break;
+        synchronized (vaultLock) {
+            List<CredentialEntry> current = new ArrayList<>(repository.findAll());
+            boolean updated = false;
+            for (int i = 0; i < current.size(); i++) {
+                if (current.get(i).getId().equals(entry.getId())) {
+                    current.set(i, entry);
+                    updated = true;
+                    break;
+                }
             }
-        }
-        if (!updated) {
-            current.add(entry);
-        }
+            if (!updated) {
+                current.add(entry);
+            }
 
-        repository.saveAll(current);
-        return entry;
+            repository.saveAll(current);
+            return entry;
+        }
     }
 
     @Override
@@ -61,6 +63,8 @@ public class CredentialVaultService implements ManageCredentialsUseCase {
         if (id == null || id.trim().isEmpty()) {
             return false;
         }
-        return repository.deleteById(id.trim());
+        synchronized (vaultLock) {
+            return repository.deleteById(id.trim());
+        }
     }
 }

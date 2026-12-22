@@ -72,4 +72,28 @@ public class CredentialVaultServiceTest {
         assertFalse(rendered.contains("top-secret-pw"));
         assertTrue(rendered.contains("***"));
     }
+
+    @Test(expected = NullPointerException.class)
+    public void constructor_rejectsNullRepository() {
+        new CredentialVaultService(null);
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void saveCredential_rejectsNullEntry() {
+        service.saveCredential(null);
+    }
+
+    @Test
+    public void findAndRemove_handleNullOrBlankIdsSafely() {
+        assertFalse(service.findCredentialById(null).isPresent());
+        assertFalse(service.findCredentialById("   ").isPresent());
+        assertFalse(service.removeCredential(null));
+        assertFalse(service.removeCredential("   "));
+    }
+
+    @Test(expected = UnsupportedOperationException.class)
+    public void listCredentials_returnsUnmodifiableList() {
+        service.saveCredential(CredentialEntry.of("k1", "Service", "alice", "pw"));
+        service.listCredentials().clear();
+    }
 }
